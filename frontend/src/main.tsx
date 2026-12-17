@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import ReactMarkdown from 'react-markdown'
 import { api, json, streamAsk, type Doc, type Source } from './api'
 import './index.css'
 
@@ -79,10 +80,16 @@ function App() {
       </aside>
 
       <main className="flex flex-col gap-3">
-        <div className="flex-1 space-y-4">
+        <div className="flex-1 space-y-4 pb-4">
           {msgs.map((m, i) => (
             <div key={i} className={m.role === 'user' ? 'ml-8 rounded bg-teal-100 p-3 text-black' : ''}>
-              <p className="whitespace-pre-wrap">{m.content || 'Thinking…'}</p>
+              {m.role === 'assistant' ? (
+              <div className="space-y-3 [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-6 [&_ol]:pl-6 [&_li]:my-1 [&_p]:leading-relaxed [&_a]:underline">
+                <ReactMarkdown>{m.content || 'Thinking…'}</ReactMarkdown>
+              </div>
+              ) : (
+                <p className="whitespace-pre-wrap">{m.content}</p>
+              )}
               {m.warn && <p className="text-sm text-amber-700">{m.warn}</p>}
               {m.sources?.map(s => (
                 <details key={s.n} className="text-sm"><summary>[{s.n}] {s.name}, page {s.page}</summary>
@@ -92,7 +99,7 @@ function App() {
           ))}
         </div>
         {error && <p role="alert" className="text-red-600">{error}</p>}
-        <form className="sticky bottom-0 flex gap-2 bg-inherit py-2" onSubmit={e => { e.preventDefault(); ask() }}>
+        <form className="sticky bottom-0 flex gap-2 bg-[Canvas] py-3" onSubmit={e => { e.preventDefault(); ask() }}>
           <input className="min-w-0 flex-1 rounded border px-3" aria-label="Question" value={question} maxLength={1000}
             placeholder={picked.length ? 'Ask about the selected documents' : 'Select a document first'}
             onChange={e => setQuestion(e.target.value)} />

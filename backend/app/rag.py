@@ -85,7 +85,8 @@ def context(chunks: list[dict]) -> str:
         for n, c in enumerate(chunks, 1))
 
 def cited(answer: str, chunks: list[dict]) -> tuple[list[dict], list[int]]:
-    numbers = sorted({int(n) for n in re.findall(r"\[(\d+)\]", answer)})
+    groups = re.findall(r"\[(\d+(?:\s*,\s*\d+)*)\]", answer)
+    numbers = sorted({int(n) for g in groups for n in re.split(r"\s*,\s*", g)})
     valid = [{"n": n, **chunks[n - 1]} for n in numbers if 0 < n <= len(chunks)]
     return valid, [n for n in numbers if not 0 < n <= len(chunks)]
 
