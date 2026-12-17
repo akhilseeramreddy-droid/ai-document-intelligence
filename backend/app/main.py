@@ -25,7 +25,9 @@ def db(sql: str, *args) -> list[sqlite3.Row]:
     with closing(sqlite3.connect(f"{settings.data_dir}/app.db")) as con, con:
         con.row_factory = sqlite3.Row
         con.execute("CREATE TABLE IF NOT EXISTS docs(id TEXT PRIMARY KEY, name TEXT, pages INT, chunks INT)")
-        con.execute("CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, chat TEXT, role TEXT, content TEXT)")
+        con.execute("CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, chat TEXT, role TEXT, content TEXT, sources TEXT)")
+        if "sources" not in [r[1] for r in con.execute("PRAGMA table_info(messages)")]:
+            con.execute("ALTER TABLE messages ADD COLUMN sources TEXT")  # upgrade older databases
         return con.execute(sql, args).fetchall()
 
 @app.middleware("http")
@@ -81,7 +83,9 @@ def delete(doc_id: str):
 
 @app.get("/api/chats/{chat_id}")
 def history(chat_id: str):
-    return [dict(r) for r in db("SELECT role, content FROM messages WHERE chat=? ORDER BY id", chat_id)]
+    rows = db("SELECT role, content, sources FROM messages WHERE chat=? ORDER BY id", chat_id)
+    return [{"role": r["role"], "content": r["content"], "sources": json.loads(r["sources"]) if r["sources"] else None}
+            for r in rows]
 
 @app.post("/api/ask")
 def ask(body: Ask):
@@ -107,8 +111,8 @@ def ask(body: Ask):
             return
         sources, invalid = rag.cited(answer, chunks if chunks_ok else [])
         db("INSERT INTO messages(chat,role,content) VALUES(?,?,?)", body.chat_id, "user", body.question)
-        db("INSERT INTO messages(chat,role,content) VALUES(?,?,?)", body.chat_id, "assistant", answer)
-        yield sse("done", {"sources": sources, "invalid": invalid, "unsupported": chunks_ok and not sources})
+        db("INSERT INTO messages(chat,role,content,sources) VALUES(?,?,?,?)", body.chat_id, "assistant", answer, json.dumps(sources))
+        yield sse("done", {"sources": sources, "invalid": invalid, "unsupported": chunks_ok and not sources and "could not find" not in answer.lower()})
 
     return StreamingResponse(events(), media_type="text/event-stream")
 
